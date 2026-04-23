@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Encuentra y Corrige la Mutación</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+/* ── Root Variables ── */
+:root {
+  --bg: #04080f;
+  --blue: #1e7de8;
+  --blue-light: #5aaeff;
+  --blue-dark: #0d3f7a;
+  --red: #e8283a;
+  --red-glow: #ff4d5e;
+  --green: #14c97a;
+  --green-glow: #22ffaa;
+  --text: #c8daf5;
+  --muted: #4a6a96;
+  --font-title: 'Syne', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Animated background grid ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(rgba(30,125,232,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30,125,232,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Floating background orbs ── */
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.18;
+  animation: orbFloat 14s ease-in-out infinite alternate;
+}
+.orb1 { width: 420px; height: 420px; background: #1e4fa0; top: -120px; left: -100px; animation-duration: 16s; }
+.orb2 { width: 300px; height: 300px; background: #0a2a60; bottom: -60px; right: -60px; animation-duration: 12s; animation-delay: -4s; }
+.orb3 { width: 200px; height: 200px; background: #14c97a; top: 40%; right: 5%; opacity: 0.07; animation-duration: 18s; animation-delay: -8s; }
+
+@keyframes orbFloat {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(30px, 40px) scale(1.08); }
+}
+
+/* ── Header ── */
+header {
+  position: relative;
+  z-index: 10;
+  text-align: center;
+  padding: 36px 20px 10px;
+}
+
+header h1 {
+  font-family: var(--font-title);
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 0 40px rgba(30,125,232,0.6);
+}
+
+header p.subtitle {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ── Status message ── */
+#status {
+  position: relative;
+  z-index: 10;
+  margin: 18px auto 0;
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+  color: var(--text);
+  min-height: 24px;
+  text-align: center;
+  transition: color 0.4s;
+}
+#status.identified { color: #ffcc44; }
+#status.corrected  { color: var(--green-glow); text-shadow: 0 0 12px var(--green); }
+
+/* ── Button row ── */
+.btn-row {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  gap: 14px;
+  margin: 20px auto 0;
+  justify-content: center;
+}
+
+button {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: none;
+  border-radius: 6px;
+  padding: 11px 26px;
+  cursor: pointer;
+  transition: all 0.25s;
+}
+
+#btn-crispr {
+  background: linear-gradient(135deg, #0d8a4a, #14c97a);
+  color: #fff;
+  box-shadow: 0 0 0px var(--green);
+  opacity: 0.35;
+  pointer-events: none;
+}
+#btn-crispr.active {
+  opacity: 1;
+  pointer-events: all;
+  box-shadow: 0 0 22px rgba(20,201,122,0.55);
+  animation: pulse-btn 1.6s ease-in-out infinite;
+}
+#btn-crispr:hover.active {
+  transform: translateY(-2px);
+  box-shadow: 0 0 36px rgba(20,201,122,0.8);
+}
+@keyframes pulse-btn {
+  0%,100% { box-shadow: 0 0 18px rgba(20,201,122,0.5); }
+  50%      { box-shadow: 0 0 36px rgba(20,201,122,0.9); }
+}
+
+#btn-reset {
+  background: rgba(255,255,255,0.05);
+  color: var(--muted);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+#btn-reset:hover {
+  background: rgba(255,255,255,0.1);
+  color: var(--text);
+  transform: translateY(-2px);
+}
+
+/* ── DNA Scene ── */
+#dna-scene {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 20px;
+  perspective: 900px;
+  min-height: 520px;
+}
+
+/* ── DNA Helix Container ── */
+#dna-helix {
+  position: relative;
+  width: 340px;
+  height: 480px;
+  transform-style: preserve-3d;
+  animation: helixSway 6s ease-in-out infinite alternate;
+}
+@keyframes helixSway {
+  from { transform: rotateY(-12deg) rotateX(4deg); }
+  to   { transform: rotateY(12deg)  rotateX(-4deg); }
+}
+
+/* ── Base Pair Row ── */
+.bp-row {
+  position: absolute;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  transform-style: preserve-3d;
+}
+
+/* ── Backbone node (the round dots on each strand) ── */
+.backbone-node {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #5aaeff, #0d3f7a);
+  box-shadow: 0 0 8px rgba(30,125,232,0.6), inset 0 1px 2px rgba(255,255,255,0.25);
+  flex-shrink: 0;
+  transition: background 0.5s, box-shadow 0.5s;
+}
+
+/* ── The rung (horizontal bar connecting the two strands) ── */
+.rung {
+  flex: 1;
+  height: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #0d3f7a 0%, #1e7de8 30%, #5aaeff 50%, #1e7de8 70%, #0d3f7a 100%);
+  box-shadow: 0 0 10px rgba(30,125,232,0.4), 0 2px 4px rgba(0,0,0,0.5);
+  position: relative;
+  cursor: default;
+  transition: background 0.5s, box-shadow 0.5s, transform 0.4s;
+  transform-style: preserve-3d;
+}
+.rung::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+/* ── Base labels inside the rung ── */
+.base-label {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.85);
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ── MUTATION rung styles ── */
+.rung.mutation {
+  background: linear-gradient(90deg, #7a0d0d 0%, #e8283a 30%, #ff6b7a 50%, #e8283a 70%, #7a0d0d 100%);
+  box-shadow: 0 0 18px rgba(232,40,58,0.7), 0 0 40px rgba(232,40,58,0.3), 0 2px 4px rgba(0,0,0,0.5);
+  cursor: pointer;
+  animation: mutationPulse 1.8s ease-in-out infinite;
+}
+.rung.mutation .backbone-node,
+.bp-row.mutation-row .backbone-node {
+  background: radial-gradient(circle at 35% 35%, #ff6b7a, #7a0d0d);
+  box-shadow: 0 0 12px rgba(232,40,58,0.8), inset 0 1px 2px rgba(255,255,255,0.2);
+}
+@keyframes mutationPulse {
+  0%,100% { box-shadow: 0 0 14px rgba(232,40,58,0.6), 0 0 30px rgba(232,40,58,0.25), 0 2px 4px rgba(0,0,0,0.5); }
+  50%      { box-shadow: 0 0 28px rgba(232,40,58,1.0), 0 0 60px rgba(232,40,58,0.5), 0 2px 4px rgba(0,0,0,0.5); }
+}
+.rung.mutation:hover {
+  transform: scaleY(1.35) scaleX(1.04);
+}
+
+/* ── IDENTIFIED (selected) state ── */
+.rung.identified {
+  animation: identifiedPulse 1.2s ease-in-out infinite;
+}
+@keyframes identifiedPulse {
+  0%,100% { box-shadow: 0 0 20px rgba(255,204,68,0.7), 0 0 50px rgba(232,40,58,0.4), 0 2px 4px rgba(0,0,0,0.5); }
+  50%      { box-shadow: 0 0 40px rgba(255,204,68,1.0), 0 0 80px rgba(232,40,58,0.6), 0 2px 4px rgba(0,0,0,0.5); }
+}
+
+/* ── CORRECTED rung styles ── */
+.rung.corrected {
+  background: linear-gradient(90deg, #0a4a2a 0%, #14c97a 30%, #22ffaa 50%, #14c97a 70%, #0a4a2a 100%);
+  box-shadow: 0 0 28px rgba(20,201,122,0.9), 0 0 60px rgba(20,201,122,0.4), 0 2px 4px rgba(0,0,0,0.5);
+  cursor: default;
+  animation: correctedGlow 2.5s ease-in-out infinite;
+}
+.bp-row.corrected-row .backbone-node {
+  background: radial-gradient(circle at 35% 35%, #22ffaa, #0a4a2a);
+  box-shadow: 0 0 14px rgba(20,201,122,0.9), inset 0 1px 2px rgba(255,255,255,0.25);
+}
+@keyframes correctedGlow {
+  0%,100% { box-shadow: 0 0 20px rgba(20,201,122,0.7), 0 0 50px rgba(20,201,122,0.3); }
+  50%      { box-shadow: 0 0 40px rgba(20,201,122,1.0), 0 0 90px rgba(20,201,122,0.6); }
+}
+
+/* ── CRISPR correction flip animation ── */
+@keyframes crisprFlip {
+  0%   { transform: scaleX(1) rotateY(0deg); }
+  40%  { transform: scaleX(0) rotateY(90deg); }
+  60%  { transform: scaleX(0) rotateY(90deg); }
+  100% { transform: scaleX(1) rotateY(0deg); }
+}
+.rung.flipping {
+  animation: crisprFlip 0.8s ease-in-out forwards !important;
+}
+
+/* ── Scissors/CRISPR icon that flies in ── */
+#crispr-icon {
+  position: fixed;
+  font-size: 2.4rem;
+  pointer-events: none;
+  z-index: 100;
+  display: none;
+  filter: drop-shadow(0 0 12px var(--green-glow));
+  transition: none;
+}
+
+/* ── Success burst ── */
+#success-burst {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  display: none;
+  justify-content: center;
+  align-items: center;
+}
+.burst-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid var(--green);
+  opacity: 0;
+  animation: burstExpand 0.9s ease-out forwards;
+}
+.burst-ring:nth-child(1) { width: 60px; height: 60px; animation-delay: 0s; }
+.burst-ring:nth-child(2) { width: 60px; height: 60px; animation-delay: 0.15s; }
+.burst-ring:nth-child(3) { width: 60px; height: 60px; animation-delay: 0.30s; }
+@keyframes burstExpand {
+  from { transform: scale(0.5); opacity: 0.9; }
+  to   { transform: scale(6);   opacity: 0; }
+}
+
+/* ── Legend ── */
+#legend {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 10;
+  background: rgba(8,20,40,0.85);
+  border: 1px solid rgba(30,125,232,0.15);
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: 0.7rem;
+  line-height: 2;
+  backdrop-filter: blur(10px);
+}
+#legend .leg-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+#legend .leg-dot {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.leg-dot.blue  { background: var(--blue);  box-shadow: 0 0 6px var(--blue); }
+.leg-dot.red   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+.leg-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+/* ── Particles ── */
+.particle {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  animation: particleFloat linear infinite;
+}
+@keyframes particleFloat {
+  0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+  10%  { opacity: 0.4; }
+  90%  { opacity: 0.15; }
+  100% { transform: translateY(-20px) scale(1); opacity: 0; }
+}
+
+/* ── Responsive tweak ── */
+@media (max-width: 480px) {
+  #dna-helix { width: 280px; height: 420px; }
+  header h1  { font-size: 1.5rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- Background orbs -->
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- Header -->
+<header>
+  <h1>Encuentra y Corrige la Mutación</h1>
+  <p class="subtitle">Haz clic en la mutación, luego usa CRISPR para corregirla.</p>
+</header>
+
+<!-- Status message -->
+<div id="status">&#x25B6;&nbsp; Encuentra la mutación y haz clic en ella.</div>
+
+<!-- Buttons -->
+<div class="btn-row">
+  <button id="btn-crispr">✂ Usar CRISPR</button>
+  <button id="btn-reset">↺ Reiniciar</button>
+</div>
+
+<!-- DNA Scene -->
+<div id="dna-scene">
+  <div id="dna-helix">
+    <!-- Base pair rows injected by JS -->
+  </div>
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <div class="leg-item"><div class="leg-dot blue"></div>ADN Normal</div>
+  <div class="leg-item"><div class="leg-dot red"></div>Mutación</div>
+  <div class="leg-item"><div class="leg-dot green"></div>ADN Corregido</div>
+</div>
+
+<!-- CRISPR scissors icon -->
+<div id="crispr-icon">✂</div>
+
+<!-- Success burst overlay -->
+<div id="success-burst">
+  <div class="burst-ring"></div>
+  <div class="burst-ring"></div>
+  <div class="burst-ring"></div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════
+   CRISPR GAME  —  Find and Fix the Mutation
+   ════════════════════════════════════════════════ */
+
+// ── DNA data ──────────────────────────────────
+// Each object: { left, right, mutLeft, mutRight }
+// left/right = correct bases.  mut* = mutated bases shown on the problem row.
+const DNA_PAIRS = [
+  { left:'A', right:'T' },
+  { left:'C', right:'G' },
+  { left:'T', right:'A' },
+  { left:'G', right:'C' },
+  { left:'A', right:'T' },
+  { left:'C', right:'G' },
+  { left:'T', right:'A' },
+  { left:'G', right:'C' },
+  { left:'A', right:'T' },
+];
+
+const WRONG_BASES = {
+  A: ['C', 'G', 'T'],
+  T: ['A', 'C', 'G'],
+  C: ['A', 'G', 'T'],
+  G: ['A', 'C', 'T']
+};
+
+// ── State ─────────────────────────────────────
+let state = 'idle'; // idle | identified | corrected
+let mutationIndex = 0;
+let mutLeftBase = '';
+let mutRightBase = '';
+
+// ── Elements ──────────────────────────────────
+const helix     = document.getElementById('dna-helix');
+const statusEl  = document.getElementById('status');
+const btnCrispr = document.getElementById('btn-crispr');
+const btnReset  = document.getElementById('btn-reset');
+const crisprIcon= document.getElementById('crispr-icon');
+const burst     = document.getElementById('success-burst');
+
+// ── Build floating particles ───────────────────
+function buildParticles() {
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 2 + Math.random() * 4;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}vw;
+      background:rgba(30,125,232,${0.3+Math.random()*0.4});
+      animation-duration:${8+Math.random()*14}s;
+      animation-delay:${-Math.random()*14}s;
+    `;
+    document.body.appendChild(p);
+  }
+}
+
+// ── Build DNA helix ────────────────────────────
+function buildDNA() {
+  helix.innerHTML = '';
+
+  const totalRows = DNA_PAIRS.length;
+  const rowHeight = 480 / (totalRows + 1); // vertical spacing
+
+  DNA_PAIRS.forEach((pair, i) => {
+    const isMutation = (i === mutationIndex);
+
+    // Sine wave offset for 3D helix shape
+    const angle   = (i / (totalRows - 1)) * Math.PI * 1.6; // partial helix
+    const sinVal  = Math.sin(angle);           // −1 … +1
+    const xOffset = sinVal * 90;               // horizontal swing
+    const zOffset = Math.cos(angle) * 40;      // depth shift
+    const rowScale = 0.82 + 0.18 * (1 - Math.abs(sinVal)); // slight scale for depth
+
+    // ── Row container ──
+    const row = document.createElement('div');
+    row.className = 'bp-row' + (isMutation ? ' mutation-row' : '');
+    row.dataset.index = i;
+    row.style.cssText = `
+      top: ${rowHeight * (i + 0.5)}px;
+      left: 0; right: 0;
+      transform: translateX(${xOffset}px) translateZ(${zOffset}px) scaleX(${rowScale});
+      opacity: ${0.55 + 0.45 * rowScale};
+    `;
+
+    // ── Left backbone node ──
+    const nodeL = document.createElement('div');
+    nodeL.className = 'backbone-node';
+
+    // ── Rung (the base pair bar) ──
+    const rung = document.createElement('div');
+    rung.className = 'rung' + (isMutation ? ' mutation' : '');
+    rung.dataset.index = i;
+
+    // Base labels
+    const labelL = document.createElement('span');
+    labelL.className = 'base-label';
+    labelL.textContent = isMutation ? mutLeftBase : pair.left;
+
+    const labelR = document.createElement('span');
+    labelR.className = 'base-label';
+    labelR.textContent = isMutation ? mutRightBase : pair.right;
+
+    rung.appendChild(labelL);
+    rung.appendChild(labelR);
+
+    // ── Right backbone node ──
+    const nodeR = document.createElement('div');
+    nodeR.className = 'backbone-node';
+
+    row.appendChild(nodeL);
+    row.appendChild(rung);
+    row.appendChild(nodeR);
+    helix.appendChild(row);
+
+    // Click handler for mutation rung only
+    if (isMutation) {
+      rung.addEventListener('click', onMutationClick);
+    }
+  });
+}
+
+// ── Handle mutation click ──────────────────────
+function onMutationClick() {
+  if (state !== 'idle') return;
+  state = 'identified';
+
+  // Update status
+  statusEl.textContent = '⚠ Mutación identificada. Lista para CRISPR.';
+  statusEl.className = 'identified';
+
+  // Activate CRISPR button
+  btnCrispr.classList.add('active');
+  btnCrispr.style.opacity = '1';
+  btnCrispr.style.pointerEvents = 'all';
+
+  // Add identified glow class
+  const rung = document.querySelector('.rung.mutation');
+  if (rung) rung.classList.add('identified');
+}
+
+// ── Handle CRISPR button ───────────────────────
+btnCrispr.addEventListener('click', () => {
+  if (state !== 'identified') return;
+  state = 'corrected';
+
+  btnCrispr.classList.remove('active');
+  btnCrispr.style.opacity = '0.35';
+  btnCrispr.style.pointerEvents = 'none';
+
+  // Animate scissors flying to mutation
+  animateCrispr();
+});
+
+// ── CRISPR scissors animation ──────────────────
+function animateCrispr() {
+  const rungEl = document.querySelector('.rung.mutation, .rung.identified');
+  if (!rungEl) return;
+  const rect = rungEl.getBoundingClientRect();
+  const targetX = rect.left + rect.width / 2;
+  const targetY = rect.top  + rect.height / 2;
+
+  // Start from CRISPR button
+  const btnRect = btnCrispr.getBoundingClientRect();
+  const startX  = btnRect.left + btnRect.width / 2;
+  const startY  = btnRect.top  + btnRect.height / 2;
+
+  crisprIcon.style.display   = 'block';
+  crisprIcon.style.left      = startX + 'px';
+  crisprIcon.style.top       = startY + 'px';
+  crisprIcon.style.transform = 'translate(-50%,-50%) scale(1)';
+  crisprIcon.style.transition= 'none';
+  crisprIcon.style.opacity   = '1';
+
+  // Fly to mutation
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      crisprIcon.style.transition = 'left 0.55s cubic-bezier(.4,0,.2,1), top 0.55s cubic-bezier(.4,0,.2,1), transform 0.55s, opacity 0.2s 0.4s';
+      crisprIcon.style.left       = targetX + 'px';
+      crisprIcon.style.top        = targetY + 'px';
+      crisprIcon.style.transform  = 'translate(-50%,-50%) scale(1.8) rotate(-30deg)';
+      crisprIcon.style.opacity    = '0';
+    });
+  });
+
+  // After scissors arrive, do the flip + correction
+  setTimeout(correctMutation, 620);
+}
+
+// ── Apply correction ───────────────────────────
+function correctMutation() {
+  const pair  = DNA_PAIRS[mutationIndex];
+  const row   = document.querySelector(`.bp-row[data-index="${mutationIndex}"]`);
+  const rung  = row.querySelector('.rung');
+  const nodes = row.querySelectorAll('.backbone-node');
+
+  // Flip animation
+  rung.classList.add('flipping');
+
+  // Midway through flip: swap content and classes
+  setTimeout(() => {
+    // Remove old classes
+    rung.classList.remove('mutation', 'identified', 'flipping');
+    rung.classList.add('corrected');
+
+    // Update backbone nodes
+    row.classList.remove('mutation-row');
+    row.classList.add('corrected-row');
+    nodes.forEach(n => {
+      n.style.background = 'radial-gradient(circle at 35% 35%, #22ffaa, #0a4a2a)';
+      n.style.boxShadow  = '0 0 14px rgba(20,201,122,0.9), inset 0 1px 2px rgba(255,255,255,0.25)';
+    });
+
+    // Correct base labels
+    const labels = rung.querySelectorAll('.base-label');
+    labels[0].textContent = pair.left;
+    labels[1].textContent = pair.right;
+
+    // Remove click listener
+    rung.removeEventListener('click', onMutationClick);
+
+  }, 380); // halfway through 800ms flip
+
+  // Show success burst
+  setTimeout(showSuccessBurst, 400);
+
+  // Update status
+  setTimeout(() => {
+    statusEl.textContent = '✔ ¡CRISPR corrigió la mutación!';
+    statusEl.className   = 'corrected';
+    crisprIcon.style.display = 'none';
+  }, 700);
+}
+
+// ── Success burst animation ────────────────────
+function showSuccessBurst() {
+  burst.style.display = 'flex';
+  // Reset rings by cloning
+  const rings = burst.querySelectorAll('.burst-ring');
+  rings.forEach(r => {
+    const clone = r.cloneNode(true);
+    r.parentNode.replaceChild(clone, r);
+  });
+  setTimeout(() => { burst.style.display = 'none'; }, 1200);
+}
+
+// ── Reset ─────────────────────────────────────
+btnReset.addEventListener('click', resetGame);
+
+function resetGame() {
+  state = 'idle';
+  statusEl.textContent = '▶ Encuentra la mutación y haz clic en ella.';
+  statusEl.className   = '';
+  btnCrispr.classList.remove('active');
+  btnCrispr.style.opacity       = '0.35';
+  btnCrispr.style.pointerEvents = 'none';
+  crisprIcon.style.display      = 'none';
+  burst.style.display           = 'none';
+  pickRandomMutation();
+  buildDNA();
+}
+
+function pickRandomMutation() {
+  mutationIndex = Math.floor(Math.random() * DNA_PAIRS.length);
+  const pair = DNA_PAIRS[mutationIndex];
+  const choices = WRONG_BASES[pair.left];
+  mutLeftBase = choices[Math.floor(Math.random() * choices.length)];
+  mutRightBase = pair.right;
+}
+
+// ── Init ──────────────────────────────────────
+buildParticles();
+pickRandomMutation();
+buildDNA();
+</script>
+</body>
+</html>
